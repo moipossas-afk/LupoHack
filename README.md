@@ -101,6 +101,20 @@ If PowerShell blocks script activation, do not change the machine-wide execution
 
 See the [general installation guide](docs/INSTALLATION.md), [Linux notes](docs/LINUX.md), [Kali Linux notes](docs/KALI_LINUX.md), and [Windows notes](docs/WINDOWS.md) for platform-specific details. These instructions are not a compatibility claim for platforms that were not tested.
 
+## Android Lab and Termux
+
+The **ANDROID LAB** menu and `lupohack android` command group provide authorized ADB device discovery and selection, USB/wireless connection management, diagnostics, local screenshots, optional visible scrcpy mirroring, app management, a confirmed device shell, and normal reboot. ADB and scrcpy are separate optional system applications; neither is installed by LupoHack. Device operations require explicit authorization and an online selected device.
+
+Install ADB separately and check what the current environment supports:
+
+```bash
+lupohack android environment
+lupohack android devices
+lupohack android --help
+```
+
+Termux has a documented source-install path, but this project has not been run on a Termux device. ADB access, USB/OTG, wireless pairing, and graphical scrcpy support depend on the Android version and device configuration. Camera, microphone, and device-audio capture, device lock, and app enable/disable/suspend controls are not implemented. Read [Android Lab and Termux](docs/ANDROID_LAB.md) for exact setup commands, pairing instructions, capabilities, limits, security guidance, and troubleshooting before connecting a device.
+
 ### Development installation and removal
 
 To install development dependencies, use `python -m pip install -e '.[dev]'` from an activated virtual environment. Run tests with `python -m pytest -q` and lint with `ruff check .`.
@@ -141,9 +155,9 @@ The `lab.example` commands above are examples, not authorization to connect. Rep
 
 ## CLI and interactive menu
 
-Run `lupohack GROUP --help` for each command group's exact syntax. The CLI groups are: `diagnostics`; `tools` (`inventory`, `check`, `show`, `install`, `launch`, `setup`); `osint` (`dns`, `rdap`, `username`); `network` (`dns`, `tcp`, `tls`); `web`; `files` (`hash`, `compare`); `reports` (`list`, `show`, `clear`, `export`); and `config` (`show`, `set`, `path`).
+Run `lupohack GROUP --help` for each command group's exact syntax. The CLI groups are: `diagnostics`; `tools` (`inventory`, `check`, `show`, `install`, `launch`, `setup`); `android` (ADB environment/devices/connections, diagnostics, captures, scrcpy, shell, apps, and reboot); `osint` (`dns`, `rdap`, `username`); `network` (`dns`, `tcp`, `tls`); `web`; `files` (`hash`, `compare`); `reports` (`list`, `show`, `clear`, `export`); and `config` (`show`, `set`, `path`).
 
-Run `lupohack` without arguments to open the ASCII fox/wordmark and categorized interactive menu: Reconnaissance, Network diagnostics, Web security, Files & forensics, Tools & environment, Reports & history, and Settings & help. Submenus use `B` to return, `0` for the main menu, `H` for contextual help, and `Q` to quit. Network operations require explicit confirmation; local launches and history deletion have separate confirmations. The banner uses color only on a color-capable interactive terminal and includes a compact narrow-terminal variant.
+Run `lupohack` without arguments to open the ASCII fox/wordmark and categorized interactive menu: Reconnaissance, Network diagnostics, Web security, Files & forensics, Tools & environment, Reports & history, Settings & help, and ANDROID LAB. Submenus use `B` to return, `0` for the main menu, `H` for contextual help, and `Q` to quit. Network operations require explicit confirmation; local launches, Android changes, and history deletion have separate confirmations. The banner uses color only on a color-capable interactive terminal and includes a compact narrow-terminal variant.
 
 `lupohack tools inventory` performs a fast presence-only lookup of the four optional catalog entries (Sherlock, OWASP ZAP, Metasploit Framework, and Git). It does not execute them or assert version, configuration, or readiness. Use `lupohack tools check` for the more detailed dependency and version probes.
 
@@ -159,7 +173,7 @@ Run `lupohack` without arguments to open the ASCII fox/wordmark and categorized 
 - `src/lupohack/menu.py` and `console.py`: categorized interactive navigation and adaptive ASCII branding.
 - `src/lupohack/core/`: validation, result models, export, and local history.
 - `src/lupohack/modules/`: DNS/RDAP, network/TLS, web, and file services.
-- `src/lupohack/integrations/`: external process runner and optional-tool adapters.
+- `src/lupohack/integrations/`: external process runner, optional-tool adapters, and the centralized ADB service.
 - `tests/`: offline tests using mocks and fixtures.
 - `docs/`: installation, usage, module, security-boundary, and external-tool guides.
 

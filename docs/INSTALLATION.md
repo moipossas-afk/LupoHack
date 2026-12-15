@@ -4,7 +4,7 @@
 
 The package metadata declares Python 3.11 or later. The recorded validation environment was Python 3.12.3 on Linux aarch64 in the Manus Sandbox. Kali Linux, Windows, macOS, and other Linux distributions were not verified for this release. Platform-specific guides describe commands, not a claim that LupoHack has been tested on that platform.
 
-LupoHack Core uses `dnspython>=2.6,<3` for DNS queries. Sherlock, OWASP ZAP, Metasploit Framework, and Git are optional external tools, not Python runtime requirements.
+LupoHack Core uses `dnspython>=2.6,<3` for DNS queries. Sherlock, OWASP ZAP, Metasploit Framework, Git, Android Debug Bridge (ADB), and scrcpy are optional external tools, not Python runtime requirements. ADB is required for Android device operations; scrcpy is required only for visible screen mirroring.
 
 ## Install from a source checkout
 
@@ -67,6 +67,10 @@ If activation is blocked, do not change the machine-wide PowerShell execution po
 .\.venv\Scripts\lupohack.exe --help
 ```
 
+### Android Termux
+
+Termux installation commands, ADB setup, wireless-pairing steps, and device-specific limitations are documented in the [Android Lab and Termux guide](ANDROID_LAB.md). Termux execution and hardware integration have not been tested in this environment.
+
 ### Development dependencies
 
 The `dev` extra includes the project's test and lint tools. Install it only when developing or validating the source:
@@ -117,5 +121,6 @@ If `lupohack` is not found after installation, verify that the correct virtual e
 - [Kali Linux](KALI_LINUX.md)
 - [Linux](LINUX.md)
 - [Windows](WINDOWS.md)
+- [Android Lab and Termux](ANDROID_LAB.md)
 - [Tool Manager](TOOLS.md)
 - [Security policy](../SECURITY.md)

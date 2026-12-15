@@ -4,7 +4,7 @@ import pytest
 
 from lupohack.config import ConfigError, config_path, load_config, save_config, set_config_value
 from lupohack.integrations import sherlock, tool_manager
-from lupohack.integrations.process import run_process
+from lupohack.integrations.process import run_binary_process, run_process
 from lupohack.integrations.sherlock import search_username
 
 
@@ -52,6 +52,21 @@ def test_process_cancellation_terminates_child(monkeypatch):
     monkeypatch.setattr("lupohack.integrations.process.subprocess.Popen", lambda *a, **k: child)
     result = run_process(["fake-tool"])
     assert result.status == "CANCELLED" and child.terminated
+
+
+def test_binary_process_preserves_bytes_enforces_limit_and_handles_missing_command():
+    payload = b"\x89PNG\r\n\x1a\n" + bytes(range(256))
+    code = "import sys; sys.stdout.buffer.write(bytes.fromhex('" + payload.hex() + "'))"
+    result = run_binary_process([sys.executable, "-c", code], timeout=5)
+    assert result.status == "SUCCESS" and result.stdout == payload
+
+    too_large = run_binary_process(
+        [sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'x' * 512)"],
+        timeout=5,
+        max_output_bytes=128,
+    )
+    assert too_large.status == "OUTPUT_LIMIT" and too_large.stdout == b""
+    assert run_binary_process(["lupohack-missing-binary-command"]).status == "MISSING"
 
 
 def test_sherlock_validates_usernames_and_reports_unavailable_or_matches(monkeypatch):

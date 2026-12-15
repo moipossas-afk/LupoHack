@@ -5,12 +5,15 @@ from __future__ import annotations
 import json
 import shutil
 import textwrap
+from getpass import getpass
+from pathlib import Path
 
 from lupohack.config import config_path, load_config, set_config_value
 from lupohack.console import render_banner
 from lupohack.core.export import export_result
 from lupohack.core.store import clear_history, data_dir, history
 from lupohack.diagnostics import diagnostics
+from lupohack.integrations import android as android_lab
 from lupohack.integrations.lab_tools import launch_tool
 from lupohack.integrations.sherlock import search_username
 from lupohack.integrations.tool_manager import (
@@ -85,6 +88,20 @@ CATEGORIES = {
             ("4", "Authorization and help"),
         ),
     ),
+    "8": (
+        "ANDROID LAB",
+        "Authorized ADB device connection, diagnostics, screenshots, scrcpy, apps and power controls.",
+        (
+            ("1", "Connections, ADB server and device selection"),
+            ("2", "Wireless debugging and TCP/IP"),
+            ("3", "Device information and camera/audio capability check"),
+            ("4", "Capture a local screenshot"),
+            ("5", "Visible scrcpy mirror and control"),
+            ("6", "Interactive ADB shell"),
+            ("7", "Application management and state"),
+            ("8", "Normal device reboot"),
+        ),
+    ),
 }
 
 
@@ -101,6 +118,235 @@ def _prompt(label: str) -> str:
         return input(label).strip()
     except (EOFError, KeyboardInterrupt):
         return "Q"
+
+
+def _android_confirmation(message: str, phrase: str) -> bool:
+    return _prompt(f"{message} Type {phrase}: ") == phrase
+
+
+def _android_authorized() -> bool:
+    return _prompt("Confirm you own or are authorized to manage this device. Type YES: ") == "YES"
+
+
+def _android_menu(action: str, save, emit) -> None:
+    if action == "1":
+        emit(android_lab.inspect_android_environment())
+        emit(android_lab.list_devices())
+        choice = _prompt(
+            "[S]elect active device, [A]DB server start, [T]op/stop server, [R]estart, Enter back: "
+        ).upper()
+        if choice == "S":
+            serial = _prompt("Exact ADB serial: ")
+            data = android_lab.select_device(serial)
+            save("android_lab", "select_device", serial, data)
+        elif choice == "A":
+            data = android_lab.server_action("start")
+            save("android_lab", "server_start", "local ADB server", data)
+        elif choice in {"T", "R"}:
+            operation = "stop" if choice == "T" else "restart"
+            phrase = f"{operation.upper()} ADB SERVER"
+            if _android_confirmation("This affects every local application using ADB.", phrase):
+                data = android_lab.server_action(operation)
+                save("android_lab", f"server_{operation}", "local ADB server", data)
+            else:
+                emit({"status": "CANCELLED", "action": operation})
+    elif action == "2":
+        if not _android_authorized():
+            emit({"status": "CANCELLED"})
+            return
+        choice = _prompt(
+            "[P]air, [C]onnect, [D]isconnect endpoint, [A]ll TCP disconnect, [T]CP/IP mode, [U]SB mode: "
+        ).upper()
+        if choice in {"P", "C"}:
+            host = _prompt("Device-displayed IP/host (no port): ")
+            port_text = _prompt("Device-displayed pairing/connection port: ")
+            port = int(port_text)
+            endpoint = f"{host}:{port}"
+            verb = "PAIR" if choice == "P" else "CONNECT"
+            if not _android_confirmation(
+                "Confirm this known device endpoint.", f"{verb} {endpoint}"
+            ):
+                emit({"status": "CANCELLED", "endpoint": endpoint})
+                return
+            if choice == "P":
+                try:
+                    code = getpass("Pairing code shown on the device (input hidden): ")
+                except (EOFError, KeyboardInterrupt):
+                    emit({"status": "CANCELLED", "endpoint": endpoint})
+                    return
+                data = android_lab.pair_device(host, port, code)
+            else:
+                data = android_lab.connect_device(host, port)
+            save("android_lab", verb.lower(), endpoint, data)
+        elif choice == "D":
+            host = _prompt("Known ADB TCP/IP host: ")
+            port = int(_prompt("ADB TCP/IP port: "))
+            if _android_confirmation(
+                "Disconnect this TCP/IP transport.", f"DISCONNECT {host}:{port}"
+            ):
+                data = android_lab.disconnect_device(host, port)
+                save("android_lab", "disconnect", f"{host}:{port}", data)
+        elif choice == "A":
+            if _android_confirmation(
+                "USB devices remain connected; this disconnects all ADB TCP/IP transports.",
+                "DISCONNECT ALL ADB TCPIP",
+            ):
+                data = android_lab.disconnect_device()
+                save("android_lab", "disconnect", "all TCP/IP transports", data)
+        elif choice in {"T", "U"}:
+            serial = android_lab.resolve_device()
+            if choice == "T":
+                port = int(_prompt("TCP/IP listening port: "))
+                phrase = f"ENABLE ADB TCPIP {serial} {port}"
+                message = "This may expose ADB on a network port."
+                operation = "tcpip"
+            else:
+                phrase = f"ADB USB {serial}"
+                message = "Request return to USB ADB mode."
+                operation = "usb_mode"
+            if _android_confirmation(message, phrase):
+                data = (
+                    android_lab.tcpip_mode(serial, port)
+                    if choice == "T"
+                    else android_lab.usb_mode(serial)
+                )
+                save("android_lab", operation, serial, data)
+            else:
+                emit({"status": "CANCELLED", "serial": serial})
+    elif action == "3":
+        if not _android_authorized():
+            emit({"status": "CANCELLED"})
+            return
+        data = android_lab.device_info()
+        save("android_lab", "device_info", data["serial"], data)
+    elif action == "4":
+        capture_action = _prompt(
+            "[C]apture current screen, [L]ist saved captures, Enter back: "
+        ).upper()
+        if capture_action == "L":
+            serial_filter = _prompt("Exact serial filter (Enter for all devices): ") or None
+            data = android_lab.list_captures(serial_filter)
+            save("android_lab", "list_captures", serial_filter or "all devices", data)
+            return
+        if capture_action != "C":
+            emit({"status": "CANCELLED"})
+            return
+        if not _android_authorized():
+            emit({"status": "CANCELLED"})
+            return
+        serial = android_lab.resolve_device()
+        if _android_confirmation(
+            "Capture the visible screen to local storage only.", f"CAPTURE SCREEN {serial}"
+        ):
+            data = android_lab.capture_screenshot(serial)
+            save("android_lab", "screenshot", serial, data)
+        else:
+            emit({"status": "CANCELLED", "serial": serial})
+    elif action == "5":
+        if not _android_authorized():
+            emit({"status": "CANCELLED"})
+            return
+        serial = android_lab.resolve_device()
+        if _android_confirmation(
+            "Open a visible scrcpy window; audio forwarding is off.", f"START MIRROR {serial}"
+        ):
+            data = android_lab.mirror_device(serial)
+            save("android_lab", "mirror", serial, data)
+        else:
+            emit({"status": "CANCELLED", "serial": serial})
+    elif action == "6":
+        if not _android_authorized():
+            emit({"status": "CANCELLED"})
+            return
+        serial = android_lab.resolve_device()
+        from lupohack.cli import _android_shell_session
+
+        if _android_confirmation(
+            "ADB shell commands run on the device and may modify or delete data.",
+            f"OPEN SHELL {serial}",
+        ):
+            _android_shell_session(serial)
+        else:
+            emit({"status": "CANCELLED", "serial": serial})
+    elif action == "7":
+        if not _android_authorized():
+            emit({"status": "CANCELLED"})
+            return
+        serial = android_lab.resolve_device()
+        app_action = _prompt(
+            "[L]ist, [I]nstall, [U]ninstall, [E]xtract APK, [O]pen, [S]top, "
+            "[R]estart, app [D]etails, app s[T]ate: "
+        ).upper()
+        if app_action == "L":
+            data = android_lab.list_apps(serial)
+            save("android_lab", "app_list", serial, data)
+        elif app_action == "I":
+            path = _prompt("Local APK path: ")
+            name = Path(path).name
+            if _android_confirmation(
+                f"Install local APK {path!r} on {serial}.", f"INSTALL {serial} {name}"
+            ):
+                data = android_lab.install_apk(serial, path, confirmed=True)
+                save("android_lab", "app_install", serial, data)
+        elif app_action in {"D", "T"}:
+            package = _prompt("Exact Android package name: ")
+            data = (
+                android_lab.app_info(serial, package)
+                if app_action == "D"
+                else android_lab.app_state(serial, package)
+            )
+            save(
+                "android_lab",
+                "app_info" if app_action == "D" else "app_state",
+                f"{serial}:{package}",
+                data,
+            )
+        else:
+            package = _prompt("Exact Android package name: ")
+            if app_action == "U":
+                operation, phrase = "app_uninstall", f"UNINSTALL {serial} {package}"
+                message = "Uninstall this package; app data may be affected."
+            elif app_action == "E":
+                operation, phrase = "app_extract", f"EXTRACT APK {serial} {package}"
+                message = "Copy this package's APK files to local LupoHack data."
+            elif app_action == "O":
+                operation, phrase = "app_launch", f"LAUNCH {serial} {package}"
+                message = "Open this application visibly on the device."
+            elif app_action == "S":
+                operation, phrase = "app_stop", f"STOP APP {serial} {package}"
+                message = "Force-stop this package's process."
+            elif app_action == "R":
+                operation, phrase = "app_restart", f"RESTART APP {serial} {package}"
+                message = "Force-stop and relaunch this package."
+            else:
+                emit({"status": "CANCELLED", "reason": "No application action selected."})
+                return
+            if _android_confirmation(message, phrase):
+                if app_action == "U":
+                    data = android_lab.uninstall_app(serial, package, confirmed=True)
+                elif app_action == "E":
+                    data = android_lab.extract_apks(serial, package, confirmed=True)
+                elif app_action == "O":
+                    data = android_lab.launch_app(serial, package)
+                elif app_action == "S":
+                    data = android_lab.stop_app(serial, package, confirmed=True)
+                else:
+                    data = android_lab.restart_app(serial, package, confirmed=True)
+                save("android_lab", operation, f"{serial}:{package}", data)
+            else:
+                emit({"status": "CANCELLED", "serial": serial, "package": package})
+    elif action == "8":
+        if not _android_authorized():
+            emit({"status": "CANCELLED"})
+            return
+        serial = android_lab.resolve_device()
+        if _android_confirmation(
+            "Normal reboot interrupts device activity; it does not wipe data.", f"REBOOT {serial}"
+        ):
+            data = android_lab.reboot_device(serial, confirmed=True)
+            save("android_lab", "reboot", serial, data)
+        else:
+            emit({"status": "CANCELLED", "serial": serial})
 
 
 def _browse_inventory() -> bool:
@@ -281,6 +527,8 @@ def _run_action(category: str, action: str, save, emit) -> None:
             emit({"path": str(config_path()), "config": set_config_value(key, raw_value)})
         else:
             print(_MENU_HELP)
+    elif category == "8":
+        _android_menu(action, save, emit)
 
 
 def menu(save, emit) -> int:
