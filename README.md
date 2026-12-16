@@ -1,10 +1,10 @@
-# LupoHack 1.1.0
+# LupoHack 1.2.0
 
 ![Original LupoHack fox mark](https://raw.githubusercontent.com/moipossas-afk/LupoHack/main/assets/logo/lupohack-fox-mark.png)
 
-LupoHack is a local, defensive cybersecurity toolkit for authorized diagnostics, public-information lookups, and local file analysis. It provides a command-line interface and an interactive terminal menu. It has no backend, online account, or telemetry. Use it only on systems, networks, files, and data you are authorized to access.
+LupoHack is a local, defensive cybersecurity toolkit for authorized diagnostics, public-information lookups, and local file analysis. It provides a command-line interface and an interactive terminal menu. It has no remote backend, online account, or telemetry. The Social Authentication Lab briefly starts an isolated HTTP test server on IPv4 loopback only. Use LupoHack only on systems, networks, files, and data you are authorized to access.
 
-Version 1.1.0 adds a categorized interactive menu, original terminal branding, a safe optional-tool inventory, and validated single-endpoint TLS inspection. See the [changelog](CHANGELOG.md) for details.
+Version 1.2.0 adds the isolated, synthetic Social Authentication Lab alongside the categorized interactive menu, original terminal branding, safe optional-tool inventory, and validated single-endpoint TLS inspection. See the [changelog](CHANGELOG.md) for details.
 
 ## Project status and scope
 
@@ -77,7 +77,7 @@ lupohack --help
 lupohack diagnostics
 ```
 
-To pin an installation to this release rather than following `main`, use `git checkout v1.1.0` before reinstalling. PyPI distribution is not currently configured; use the GitHub source installation until a package index release is announced.
+To pin an installation to this release rather than following `main`, use `git checkout v1.2.0` before reinstalling. PyPI distribution is not currently configured; use the GitHub source installation until a package index release is announced.
 
 ### Windows PowerShell
 
@@ -114,6 +114,16 @@ lupohack android --help
 ```
 
 Termux has a documented source-install path, but this project has not been run on a Termux device. ADB access, USB/OTG, wireless pairing, and graphical scrcpy support depend on the Android version and device configuration. Camera, microphone, and device-audio capture, device lock, and app enable/disable/suspend controls are not implemented. Read [Android Lab and Termux](docs/ANDROID_LAB.md) for exact setup commands, pairing instructions, capabilities, limits, security guidance, and troubleshooting before connecting a device.
+
+## Social Authentication Lab
+
+The **SOCIAL AUTHENTICATION LAB** submenu and `lupohack social-lab` commands teach authentication controls using an ephemeral local test server bound exclusively to `127.0.0.1` and fixed synthetic accounts. They demonstrate a bounded candidate-match visualization, password-policy checks, rate-limit detection, lockout enforcement, sanitized security events, and local reports. The module has no target/username/wordlist arguments, no proxy support, and no dependency beyond the Python standard library. It never contacts Instagram or another social service; outputs are marked **SIMULATED** and must not be described as live account test results. See [Social Authentication Lab](docs/SOCIAL_AUTHENTICATION_LAB.md) for the isolation model, procedures, event-log location, and limitations.
+
+```bash
+lupohack social-lab run
+lupohack social-lab audit
+lupohack social-lab events
+```
 
 ### Development installation and removal
 
@@ -155,9 +165,9 @@ The `lab.example` commands above are examples, not authorization to connect. Rep
 
 ## CLI and interactive menu
 
-Run `lupohack GROUP --help` for each command group's exact syntax. The CLI groups are: `diagnostics`; `tools` (`inventory`, `check`, `show`, `install`, `launch`, `setup`); `android` (ADB environment/devices/connections, diagnostics, captures, scrcpy, shell, apps, and reboot); `osint` (`dns`, `rdap`, `username`); `network` (`dns`, `tcp`, `tls`); `web`; `files` (`hash`, `compare`); `reports` (`list`, `show`, `clear`, `export`); and `config` (`show`, `set`, `path`).
+Run `lupohack GROUP --help` for each command group's exact syntax. The CLI groups are: `diagnostics`; `tools` (`inventory`, `check`, `show`, `install`, `launch`, `setup`); `android` (ADB environment/devices/connections, diagnostics, captures, scrcpy, shell, apps, and reboot); `social-lab` (`run`, `audit`, `events`); `osint` (`dns`, `rdap`, `username`); `network` (`dns`, `tcp`, `tls`); `web`; `files` (`hash`, `compare`); `reports` (`list`, `show`, `clear`, `export`); and `config` (`show`, `set`, `path`).
 
-Run `lupohack` without arguments to open the ASCII fox/wordmark and categorized interactive menu: Reconnaissance, Network diagnostics, Web security, Files & forensics, Tools & environment, Reports & history, Settings & help, and ANDROID LAB. Submenus use `B` to return, `0` for the main menu, `H` for contextual help, and `Q` to quit. Network operations require explicit confirmation; local launches, Android changes, and history deletion have separate confirmations. The terminal theme uses bold ANSI colors for headings, prompts, and status messages when attached to a compatible TTY, with an ASCII/NO_COLOR fallback. The terminal emulator controls font family and size; ANSI styling cannot reliably enlarge text. See the [terminal interface guide](docs/TERMINAL_INTERFACE.md).
+Run `lupohack` without arguments to open the ASCII fox/wordmark and categorized interactive menu: Reconnaissance, Network diagnostics, Web security, Files & forensics, Tools & environment, Reports & history, Settings & help, ANDROID LAB, and SOCIAL AUTHENTICATION LAB. Submenus use `B` to return, `0` for the main menu, `H` for contextual help, and `Q` to quit. Network operations require explicit confirmation; local launches, Android changes, and history deletion have separate confirmations. The terminal theme uses bold ANSI colors for headings, prompts, and status messages when attached to a compatible TTY, with an ASCII/NO_COLOR fallback. The terminal emulator controls font family and size; ANSI styling cannot reliably enlarge text. See the [terminal interface guide](docs/TERMINAL_INTERFACE.md).
 
 `lupohack tools inventory` performs a fast presence-only lookup of the four optional catalog entries (Sherlock, OWASP ZAP, Metasploit Framework, and Git). It does not execute them or assert version, configuration, or readiness. Use `lupohack tools check` for the more detailed dependency and version probes.
 
@@ -172,7 +182,7 @@ Run `lupohack` without arguments to open the ASCII fox/wordmark and categorized 
 - `src/lupohack/cli.py`: CLI parser, direct commands, authorization checks, and result persistence.
 - `src/lupohack/menu.py` and `console.py`: categorized interactive navigation, adaptive ASCII branding, and shared terminal styling.
 - `src/lupohack/core/`: validation, result models, export, and local history.
-- `src/lupohack/modules/`: DNS/RDAP, network/TLS, web, and file services.
+- `src/lupohack/modules/`: DNS/RDAP, network/TLS, web, file services, and the loopback-only synthetic authentication simulator.
 - `src/lupohack/integrations/`: external process runner, optional-tool adapters, and the centralized ADB service.
 - `tests/`: offline tests using mocks and fixtures.
 - `docs/`: installation, usage, module, security-boundary, and external-tool guides.

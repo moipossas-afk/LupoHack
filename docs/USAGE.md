@@ -14,6 +14,9 @@ lupohack network dns example.org
 lupohack network tcp lab.example 443 --authorized
 lupohack network tls lab.example --authorized
 lupohack tools inventory --status available
+lupohack social-lab run
+lupohack social-lab audit
+lupohack social-lab events
 lupohack web https://example.org --authorized
 lupohack files hash ./sample.bin --algorithm sha256 -o hash.json
 lupohack reports list
@@ -21,7 +24,7 @@ lupohack config show
 lupohack config path
 ```
 
-`lab.example` and `YOUR_AUTHORIZED_TEST_USERNAME` are placeholders, not authorization to access a real target or search someone else's identity. Replace them only with an in-scope host or username you are authorized to assess. The DNS/RDAP/web/Sherlock commands send queries to external services as described in the README and module guides.
+`lab.example` and `YOUR_AUTHORIZED_TEST_USERNAME` are placeholders, not authorization to access a real target or search someone else's identity. Replace them only with an in-scope host or username you are authorized to assess. The DNS/RDAP/web/Sherlock commands send queries to external services as described in the README and module guides. `social-lab` accepts no target, account, or wordlist; it runs fixed scenarios only against its ephemeral `127.0.0.1` simulator.
 
 ## Scope and confirmations
 
@@ -58,9 +61,13 @@ lupohack config set allowed_targets '["lab.example"]'
 
 Use `lupohack config set default_timeout_seconds 10` for a validated integer example. `lupohack reports show REPORT_ID` displays an existing local record. `lupohack reports export REPORT_ID ./report.json` exports it; replace `REPORT_ID` with an ID returned by `lupohack reports list`. `lupohack reports clear` asks for confirmation before deleting local history.
 
+## Social Authentication Lab
+
+`lupohack social-lab run` executes bounded local authentication, rate-limit, and lockout demonstrations; `audit` checks only fixed synthetic password fixtures; `events` displays sanitized local simulation events. The same functions are available in menu category 9, **SOCIAL AUTHENTICATION LAB**. Every report is marked `SIMULATED`; results are not tests of Instagram, real users, or any live social-media service. The event log contains synthetic account labels and outcomes, never submitted password values. See [SOCIAL_AUTHENTICATION_LAB.md](SOCIAL_AUTHENTICATION_LAB.md) for isolation details, procedures, and privacy notes.
+
 ## Interactive menu navigation
 
-The main menu groups only implemented features into Reconnaissance, Network diagnostics, Web security, Files & forensics, Tools & environment, Reports & history, and Settings & help. Within a submenu, `B` returns to the category list, `0` returns to the main menu, `H` prints contextual help, and `Q` exits. Tool inventory pagination uses `N` and `P` when multiple pages exist. The banner is ASCII-only and uses color only for an interactive terminal that has not set `NO_COLOR`.
+The main menu groups only implemented features into Reconnaissance, Network diagnostics, Web security, Files & forensics, Tools & environment, Reports & history, Settings & help, ANDROID LAB, and SOCIAL AUTHENTICATION LAB. Within a submenu, `B` returns to the category list, `0` returns to the main menu, `H` prints contextual help, and `Q` exits. Tool inventory pagination uses `N` and `P` when multiple pages exist. The banner is ASCII-only and uses color only for an interactive terminal that has not set `NO_COLOR`.
 
 `lupohack tools inventory` checks whether the four optional catalog executables occur on `PATH`; it does not run them. Use `--query`, `--category`, `--status`, `--page`, and `--page-size` for search, filtering, and pagination. The presence result is intentionally distinct from the more active `lupohack tools check` version probes.
 

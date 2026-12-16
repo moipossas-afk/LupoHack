@@ -27,6 +27,11 @@ from lupohack.integrations.tool_manager import (
 from lupohack.modules.files import compare_files, file_info
 from lupohack.modules.network import dns_lookup, tcp_check
 from lupohack.modules.osint import dns_records, rdap_lookup
+from lupohack.modules.social_auth_lab import (
+    audit_synthetic_password_policy,
+    read_security_events,
+    run_local_simulation,
+)
 from lupohack.modules.tls import inspect_tls
 from lupohack.modules.web import inspect_url
 
@@ -102,6 +107,16 @@ CATEGORIES = {
             ("8", "Normal device reboot"),
         ),
     ),
+    "9": (
+        "SOCIAL AUTHENTICATION LAB",
+        "Loopback-only simulator, synthetic accounts, password policy, rate limits, lockout and events.",
+        (
+            ("1", "Run bounded local authentication simulation"),
+            ("2", "Audit synthetic password policies"),
+            ("3", "Review local simulation security events"),
+            ("4", "Show isolation and safety boundaries"),
+        ),
+    ),
 }
 
 
@@ -110,6 +125,13 @@ _MENU_HELP = (
     "B returns to the previous menu, 0 returns to the main menu, H shows contextual help, "
     "Q exits, and R refreshes a list where supported. Network connections require an explicit "
     "authorization confirmation. Configure allowed_targets to restrict network operations."
+)
+
+_SOCIAL_LAB_HELP = (
+    "SOCIAL AUTHENTICATION LAB runs only against an ephemeral HTTP server bound to 127.0.0.1. "
+    "It uses four fixed synthetic accounts and tiny built-in candidate sets. It has no target, "
+    "username, wordlist, proxy, or live-service option. No Instagram or other social-media "
+    "service is contacted; results are simulations, not real account tests."
 )
 
 
@@ -553,6 +575,29 @@ def _run_action(category: str, action: str, save, emit) -> None:
             print(_MENU_HELP)
     elif category == "8":
         _android_menu(action, save, emit)
+    elif category == "9":
+        if action == "1":
+            result = run_local_simulation()
+            for row in result["attack_visualization"]:
+                color = "green" if row["outcome"] == "SUCCESS" else "yellow"
+                attempt_label = f"Attempt {row['attempt']:02d}"
+                print(
+                    f"{paint(attempt_label, 'amber', bold=True)} "
+                    f"{paint(row['outcome'], color, bold=True)}  [SIMULATED / LOOPBACK]"
+                )
+            save(
+                "social_auth_lab",
+                "local_authentication_simulation",
+                "127.0.0.1 synthetic test server",
+                result,
+            )
+        elif action == "2":
+            result = audit_synthetic_password_policy()
+            save("social_auth_lab", "synthetic_password_policy_audit", "synthetic accounts", result)
+        elif action == "3":
+            emit(read_security_events())
+        else:
+            print(status_text(_SOCIAL_LAB_HELP, "warning"))
 
 
 def menu(save, emit) -> int:

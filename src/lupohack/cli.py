@@ -29,6 +29,11 @@ from lupohack.integrations.tool_manager import (
 from lupohack.modules.files import compare_files, file_info
 from lupohack.modules.network import dns_lookup, tcp_check
 from lupohack.modules.osint import dns_records, rdap_lookup
+from lupohack.modules.social_auth_lab import (
+    audit_synthetic_password_policy,
+    read_security_events,
+    run_local_simulation,
+)
 from lupohack.modules.tls import inspect_tls
 from lupohack.modules.web import inspect_url
 
@@ -210,6 +215,16 @@ def build_parser():
     powersub = power.add_subparsers(dest="power_action", required=True)
     reboot = powersub.add_parser("reboot", help="Reboot normally (does not wipe data)")
     _add_android_device_arguments(reboot)
+    social_lab = sub.add_parser(
+        "social-lab",
+        help="Synthetic authentication simulator; loopback-only, no live social services",
+    )
+    social_sub = social_lab.add_subparsers(dest="social_action", required=True)
+    social_sub.add_parser(
+        "run", help="Run bounded synthetic auth, rate-limit and lockout simulations"
+    )
+    social_sub.add_parser("audit", help="Audit password policy for fixed synthetic accounts")
+    social_sub.add_parser("events", help="Show local sanitized simulation events")
     o = sub.add_parser("osint", help="Public DNS and RDAP lookups")
     osub = o.add_subparsers(dest="action", required=True)
     for act in ("dns", "rdap", "username"):
@@ -549,6 +564,22 @@ def run(args):
         _emit(diagnostics())
     elif args.command == "android":
         _run_android(args)
+    elif args.command == "social-lab":
+        if args.social_action == "run":
+            result = run_local_simulation()
+            _save(
+                "social_auth_lab",
+                "local_authentication_simulation",
+                "127.0.0.1 synthetic test server",
+                result,
+            )
+        elif args.social_action == "audit":
+            result = audit_synthetic_password_policy()
+            _save(
+                "social_auth_lab", "synthetic_password_policy_audit", "synthetic accounts", result
+            )
+        else:
+            _emit(read_security_events())
     elif args.command == "tools":
         action = args.tool_action
         if action in (None, "check"):
