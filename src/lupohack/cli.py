@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from getpass import getpass
 from pathlib import Path
 
 from lupohack import __version__
 from lupohack.config import config_path, load_config, set_config_value
+from lupohack.console import prompt_text, render_json, status_text
 from lupohack.core.export import export_result
 from lupohack.core.results import Result
 from lupohack.core.store import clear_history, data_dir, history, save_result
@@ -35,7 +35,7 @@ from lupohack.modules.web import inspect_url
 
 def _emit(obj, output=None):
     if isinstance(obj, (dict, list, tuple)):
-        print(json.dumps(obj, ensure_ascii=False, indent=2, default=str))
+        print(render_json(obj))
     else:
         print(obj)
     if output:
@@ -52,7 +52,7 @@ def _emit(obj, output=None):
             }
         )
         export_result(row, output)
-        print(f"Exported: {output}")
+        print(status_text(f"Exported: {output}", "success"))
 
 
 def _save(module, operation, target, data, output=None):
@@ -80,7 +80,7 @@ def _save(module, operation, target, data, output=None):
     )
     path = save_result(r)
     _emit(r.to_dict(), output)
-    print(f"Local history: {path}")
+    print(status_text(f"Local history: {path}", "info"))
 
 
 def _validate_network_scope(target):
@@ -276,7 +276,7 @@ def build_parser():
 
 def _typed_confirmation(message: str, phrase: str) -> bool:
     try:
-        return input(f"{message} Type {phrase} to continue: ").strip() == phrase
+        return input(prompt_text(f"{message} Type {phrase} to continue: ")).strip() == phrase
     except (EOFError, KeyboardInterrupt):
         return False
 
@@ -294,25 +294,33 @@ def _android_record(operation: str, target: str, data: dict, output=None) -> Non
 
 def _android_shell_session(serial: str) -> None:
     print(
-        f"Connected shell target: {serial}. Commands run on the selected Android device. "
-        "History is memory-only. Each command runs in a fresh remote shell. "
-        "Commands can change device data. Type help for controls."
+        status_text(
+            f"Connected shell target: {serial}. Commands run on the selected Android device. "
+            "History is memory-only. Each command runs in a fresh remote shell. "
+            "Commands can change device data. Type help for controls.",
+            "info",
+        )
     )
     commands = []
     while True:
         try:
-            command = input(f"android[{serial}]$ ").strip()
+            command = input(prompt_text(f"android[{serial}]$ ")).strip()
         except (EOFError, KeyboardInterrupt):
-            print("Shell session closed.")
+            print(status_text("Shell session closed.", "info"))
             return
         if not command:
             continue
         lowered = command.lower()
         if lowered in {"exit", "quit"}:
-            print("Shell session closed.")
+            print(status_text("Shell session closed.", "info"))
             return
         if lowered == "help":
-            print("Enter an ADB shell command. Local controls: help, history, clear, exit.")
+            print(
+                status_text(
+                    "Enter an ADB shell command. Local controls: help, history, clear, exit.",
+                    "info",
+                )
+            )
             continue
         if lowered == "history":
             for index, item in enumerate(commands, 1):
@@ -325,14 +333,14 @@ def _android_shell_session(serial: str) -> None:
         try:
             result = android_lab.device_shell(serial, command)
         except (ValueError, OSError, RuntimeError) as exc:
-            print(f"ERROR: {exc}")
+            print(status_text(str(exc), "error"))
             continue
         if result.get("stdout"):
             print(result["stdout"], end="" if result["stdout"].endswith("\n") else "\n")
         if result.get("stderr"):
             print(result["stderr"], file=sys.stderr)
         if result.get("error"):
-            print(f"ERROR: {result['error']}", file=sys.stderr)
+            print(status_text(str(result["error"]), "error"), file=sys.stderr)
 
 
 def _run_android(args) -> None:
@@ -560,11 +568,13 @@ def run(args):
         elif action == "install":
             plan = installation_plan(args.name)
             if args.execute and plan["status"] == "INSTALLER_AVAILABLE":
-                print(json.dumps(plan, ensure_ascii=False, indent=2))
+                print(render_json(plan))
                 phrase = f"INSTALL {args.name}"
                 confirmed = (
                     input(
-                        f"This installation may modify your system and requires {plan['privileges']}. Type {phrase} to confirm: "
+                        prompt_text(
+                            f"This installation may modify your system and requires {plan['privileges']}. Type {phrase} to confirm: "
+                        )
                     ).strip()
                     == phrase
                 )
@@ -594,11 +604,13 @@ def run(args):
                 )
         elif action == "launch":
             info = inspect_tool(args.name)
-            print(json.dumps(info, ensure_ascii=False, indent=2))
+            print(render_json(info))
             phrase = f"OPEN {args.name}"
             confirmed = (
                 input(
-                    f"This only launches the local application; it does not run scans or exploits. Type {phrase}: "
+                    prompt_text(
+                        f"This only launches the local application; it does not run scans or exploits. Type {phrase}: "
+                    )
                 ).strip()
                 == phrase
             )
@@ -664,12 +676,14 @@ def run(args):
             _emit(history(args.module))
         elif args.action == "clear":
             answer = (
-                input(f"Delete all local history? ({data_dir()}/history) [y/N] ").strip().lower()
+                input(prompt_text(f"Delete all local history? ({data_dir()}/history) [y/N] "))
+                .strip()
+                .lower()
             )
             if answer == "y":
-                print(f"Records deleted: {clear_history()}")
+                print(status_text(f"Records deleted: {clear_history()}", "success"))
             else:
-                print("Cancelled; history was preserved.")
+                print(status_text("Cancelled; history was preserved.", "warning"))
         else:
             rows = history()
             row = next((x for x in rows if x.get("id") == args.id), None)
@@ -679,7 +693,7 @@ def run(args):
                 _emit(row)
             else:
                 export_result(row, args.path)
-                print(f"Exported: {args.path}")
+                print(status_text(f"Exported: {args.path}", "success"))
     else:
         return menu()
     return 0
@@ -696,10 +710,10 @@ def main():
     try:
         return run(parser.parse_args())
     except KeyboardInterrupt:
-        print("\nOperation cancelled by the user.")
+        print("\n" + status_text("Operation cancelled by the user.", "warning"))
         return 130
     except (ValueError, OSError, TimeoutError) as e:
-        print(f"ERROR: {e}", file=sys.stderr)
+        print(status_text(str(e), "error"), file=sys.stderr)
         return 2
 
 

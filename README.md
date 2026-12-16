@@ -157,7 +157,7 @@ The `lab.example` commands above are examples, not authorization to connect. Rep
 
 Run `lupohack GROUP --help` for each command group's exact syntax. The CLI groups are: `diagnostics`; `tools` (`inventory`, `check`, `show`, `install`, `launch`, `setup`); `android` (ADB environment/devices/connections, diagnostics, captures, scrcpy, shell, apps, and reboot); `osint` (`dns`, `rdap`, `username`); `network` (`dns`, `tcp`, `tls`); `web`; `files` (`hash`, `compare`); `reports` (`list`, `show`, `clear`, `export`); and `config` (`show`, `set`, `path`).
 
-Run `lupohack` without arguments to open the ASCII fox/wordmark and categorized interactive menu: Reconnaissance, Network diagnostics, Web security, Files & forensics, Tools & environment, Reports & history, Settings & help, and ANDROID LAB. Submenus use `B` to return, `0` for the main menu, `H` for contextual help, and `Q` to quit. Network operations require explicit confirmation; local launches, Android changes, and history deletion have separate confirmations. The banner uses color only on a color-capable interactive terminal and includes a compact narrow-terminal variant.
+Run `lupohack` without arguments to open the ASCII fox/wordmark and categorized interactive menu: Reconnaissance, Network diagnostics, Web security, Files & forensics, Tools & environment, Reports & history, Settings & help, and ANDROID LAB. Submenus use `B` to return, `0` for the main menu, `H` for contextual help, and `Q` to quit. Network operations require explicit confirmation; local launches, Android changes, and history deletion have separate confirmations. The terminal theme uses bold ANSI colors for headings, prompts, and status messages when attached to a compatible TTY, with an ASCII/NO_COLOR fallback. The terminal emulator controls font family and size; ANSI styling cannot reliably enlarge text. See the [terminal interface guide](docs/TERMINAL_INTERFACE.md).
 
 `lupohack tools inventory` performs a fast presence-only lookup of the four optional catalog entries (Sherlock, OWASP ZAP, Metasploit Framework, and Git). It does not execute them or assert version, configuration, or readiness. Use `lupohack tools check` for the more detailed dependency and version probes.
 
@@ -170,7 +170,7 @@ Run `lupohack` without arguments to open the ASCII fox/wordmark and categorized 
 ## Project structure
 
 - `src/lupohack/cli.py`: CLI parser, direct commands, authorization checks, and result persistence.
-- `src/lupohack/menu.py` and `console.py`: categorized interactive navigation and adaptive ASCII branding.
+- `src/lupohack/menu.py` and `console.py`: categorized interactive navigation, adaptive ASCII branding, and shared terminal styling.
 - `src/lupohack/core/`: validation, result models, export, and local history.
 - `src/lupohack/modules/`: DNS/RDAP, network/TLS, web, and file services.
 - `src/lupohack/integrations/`: external process runner, optional-tool adapters, and the centralized ADB service.

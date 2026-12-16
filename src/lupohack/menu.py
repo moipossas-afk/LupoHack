@@ -9,7 +9,7 @@ from getpass import getpass
 from pathlib import Path
 
 from lupohack.config import config_path, load_config, set_config_value
-from lupohack.console import render_banner
+from lupohack.console import paint, prompt_text, render_banner, section_title, status_text
 from lupohack.core.export import export_result
 from lupohack.core.store import clear_history, data_dir, history
 from lupohack.diagnostics import diagnostics
@@ -115,7 +115,7 @@ _MENU_HELP = (
 
 def _prompt(label: str) -> str:
     try:
-        return input(label).strip()
+        return input(prompt_text(label)).strip()
     except (EOFError, KeyboardInterrupt):
         return "Q"
 
@@ -374,19 +374,43 @@ def _browse_inventory() -> bool:
         )
         summary = result["summary"]
         print(
-            f"\nExternal tools: {summary['external_tools_total']} total; "
-            f"{summary['available_on_path']} found on PATH; {summary['missing_from_path']} not found."
+            "\n"
+            + status_text(
+                f"External tools: {summary['external_tools_total']} total; "
+                f"{summary['available_on_path']} found on PATH; "
+                f"{summary['missing_from_path']} not found.",
+                "info",
+            )
         )
         categories = summary["categories_with_available_tools"]
-        print("Categories with tools found: " + (", ".join(categories) if categories else "none"))
         print(
-            f"Page {result['page']} of {result['total_pages']} ({result['total_matching']} matching)"
+            status_text(
+                "Categories with tools found: " + (", ".join(categories) if categories else "none"),
+                "info",
+            )
+        )
+        print(
+            paint(
+                f"Page {result['page']} of {result['total_pages']} ({result['total_matching']} matching)",
+                "amber",
+                bold=True,
+            )
         )
         for row in result["items"]:
             location = row["executable"] or "not found on PATH"
-            print(f"  {row['category']:<24} {row['name']:<20} {row['status']}: {location}")
+            state_color = "green" if row["status"] == "AVAILABLE" else "yellow"
+            category_gap = " " * max(1, 24 - len(row["category"]))
+            name_gap = " " * max(1, 20 - len(row["name"]))
+            print(
+                f"  {paint(row['category'], 'silver')}{category_gap}"
+                f"{paint(row['name'], 'white', bold=True)}{name_gap}"
+                f"{paint(row['status'], state_color, bold=True)}: {location}"
+            )
         print(
-            "Presence check only; executable version, configuration, and readiness are not verified."
+            status_text(
+                "Presence check only; executable version, configuration, and readiness are not verified.",
+                "warning",
+            )
         )
         if result["total_pages"] == 1:
             return False
@@ -422,7 +446,7 @@ def _run_action(category: str, action: str, save, emit) -> None:
         host = _validate_network_scope(host)
         confirmation = _prompt(f"Confirm authorization for {host}:{port}. Type YES: ")
         if confirmation != "YES":
-            print("Cancelled; no network connection was attempted.")
+            print(status_text("Cancelled; no network connection was attempted.", "warning"))
             return
         data = tcp_check(host, port) if action == "2" else inspect_tls(host, port)
         operation = "tcp" if action == "2" else "tls"
@@ -432,7 +456,7 @@ def _run_action(category: str, action: str, save, emit) -> None:
         if _prompt("Confirm authorization to inspect this service. Type YES: ") == "YES":
             save("web_security", "inspect", url, inspect_url(url))
         else:
-            print("Cancelled; no HTTP request was made.")
+            print(status_text("Cancelled; no HTTP request was made.", "warning"))
     elif category == "4":
         first = _prompt("File path: ")
         if action == "1":
@@ -515,7 +539,7 @@ def _run_action(category: str, action: str, save, emit) -> None:
             if _prompt(f"Delete local history in {data_dir()}/history? Type DELETE: ") == "DELETE":
                 print(f"Records deleted: {clear_history()}")
             else:
-                print("Cancelled; history was preserved.")
+                print(status_text("Cancelled; history was preserved.", "warning"))
     elif category == "7":
         if action == "1":
             emit(diagnostics())
@@ -536,36 +560,39 @@ def menu(save, emit) -> int:
     print(render_banner())
     terminal_width = shutil.get_terminal_size((80, 24)).columns
     while True:
-        print("\nMAIN MENU")
+        print(
+            "\n" + section_title("LupoHack Operations", "Select a module  |  Authorized use only")
+        )
         for key, (title, description, _options) in CATEGORIES.items():
             prefix = f"[{key}] {title}"
             if terminal_width < 68:
-                print(prefix)
+                print(paint(prefix, "gold", bold=True))
                 for line in textwrap.wrap(description, width=max(20, terminal_width - 6)):
-                    print("   " + line)
+                    print(paint("   " + line, "silver"))
             else:
-                print(f"{prefix:<30} {description}")
-        print("[0] Exit")
+                spacer = " " * max(1, 30 - len(prefix))
+                print(f"{paint(prefix, 'gold', bold=True)}{spacer}{paint(description, 'silver')}")
+        print(paint("[0] Exit", "red", bold=True))
         choice = _prompt("Select category [H help / Q quit]: ").upper()
         if choice in {"0", "Q"}:
-            print("Goodbye.")
+            print(status_text("Goodbye.", "info"))
             return 0
         if choice == "H":
-            print(_MENU_HELP)
+            print(status_text(_MENU_HELP, "info"))
             continue
         if choice not in CATEGORIES:
-            print("Invalid category.")
+            print(status_text("Invalid category.", "warning"))
             continue
 
         while True:
             title, description, options = CATEGORIES[choice]
-            print(f"\n{title}\n{description}")
+            print("\n" + section_title(title, description))
             for action, label in options:
-                print(f"[{action}] {label}")
-            print("[B] Back  [0] Main menu  [H] Help  [Q] Quit")
+                print(f"{paint(f'[{action}]', 'gold', bold=True)} {label}")
+            print(paint("[B] Back  [0] Main menu  [H] Help  [Q] Quit", "graphite"))
             action = _prompt("Select an option: ").upper()
             if action == "Q":
-                print("Goodbye.")
+                print(status_text("Goodbye.", "info"))
                 return 0
             if action in {"B", "0"}:
                 break
@@ -575,27 +602,27 @@ def menu(save, emit) -> int:
             if action == "R" and choice == "5":
                 try:
                     if _browse_inventory():
-                        print("Goodbye.")
+                        print(status_text("Goodbye.", "info"))
                         return 0
                 except (ValueError, OSError, TimeoutError) as exc:
-                    print(f"ERROR: {exc}")
+                    print(status_text(str(exc), "error"))
                 continue
             if action not in {key for key, _ in options}:
-                print("Invalid option.")
+                print(status_text("Invalid option.", "warning"))
                 continue
             try:
                 should_quit = _run_action(choice, action, save, emit)
             except (ValueError, OSError, TimeoutError, json.JSONDecodeError) as exc:
-                print(f"ERROR: {exc}")
+                print(status_text(str(exc), "error"))
                 should_quit = False
             if should_quit:
-                print("Goodbye.")
+                print(status_text("Goodbye.", "info"))
                 return 0
             navigation = _prompt(
                 "Press Enter to continue, B back, 0 main menu, H help, or Q quit: "
             ).upper()
             if navigation == "Q":
-                print("Goodbye.")
+                print(status_text("Goodbye.", "info"))
                 return 0
             if navigation in {"B", "0"}:
                 break
