@@ -6,6 +6,7 @@ import sys
 
 from lupohack import __version__
 from lupohack.core.store import data_dir
+from lupohack.integrations.android import inspect_android_environment
 from lupohack.integrations.tool_manager import check_all
 
 
@@ -21,6 +22,7 @@ def diagnostics() -> dict:
         "python_supported": sys.version_info >= (3, 11),
         "os": platform.platform(),
         "architecture": platform.machine(),
+        "android_environment": inspect_android_environment(),
         "venv_active": sys.prefix != sys.base_prefix,
         "data_dir": str(d),
         "data_writable": os.access(d, os.W_OK),

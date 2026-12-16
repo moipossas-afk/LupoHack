@@ -8,6 +8,7 @@
 - Local file hashing and metadata inspection.
 - Sherlock adapter with input validation and bounded process execution.
 - Confirmation-gated local launch of OWASP ZAP and Metasploit Framework; no automated scans or exploitation.
+- Social Authentication Lab with fixed synthetic accounts, an ephemeral loopback-only simulator, rate-limit/lockout demonstrations, password-policy audit, sanitized event logging, and explicitly simulated reports.
 
 Implementation is not the same as production verification. Optional external-tool adapters were tested with mocks only; the external binaries were not available in the recorded validation environment.
 

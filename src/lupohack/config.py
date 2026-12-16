@@ -7,7 +7,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from lupohack.core.validation import validate_ip_or_host
+from lupohack.core.validation import validate_adb_serial, validate_ip_or_host
 
 DEFAULTS = {
     "language": "en",
@@ -17,6 +17,7 @@ DEFAULTS = {
     "require_scope_confirmation": True,
     "allowed_targets": [],
     "allow_external_targets": False,
+    "android_active_serial": None,
 }
 
 
@@ -53,6 +54,11 @@ def validate_config(value: dict) -> dict:
     for key in ("history_enabled", "require_scope_confirmation", "allow_external_targets"):
         if not isinstance(merged[key], bool):
             raise ConfigError(f"{key} must be a boolean.")
+    if merged["android_active_serial"] is not None:
+        try:
+            merged["android_active_serial"] = validate_adb_serial(merged["android_active_serial"])
+        except (ValueError, TypeError) as exc:
+            raise ConfigError(f"Invalid android_active_serial: {exc}") from exc
     targets = merged["allowed_targets"]
     if not isinstance(targets, list) or len(targets) > 100:
         raise ConfigError("allowed_targets must be a list of up to 100 hosts or domains.")

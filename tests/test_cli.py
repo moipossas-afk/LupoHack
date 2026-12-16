@@ -91,6 +91,34 @@ def test_menu_has_ascii_responsive_branding():
     assert "\033[" not in wide + narrow
 
 
+def test_console_theme_uses_ansi_only_for_color_capable_tty(monkeypatch):
+    import json
+    import re
+    import sys
+
+    from lupohack.console import paint, prompt_text, render_json
+
+    class TTY:
+        @staticmethod
+        def isatty():
+            return True
+
+    monkeypatch.setattr(sys, "stdout", TTY())
+    monkeypatch.setenv("TERM", "xterm-256color")
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    assert "\033[1m" in paint("LUPOHACK", "amber", bold=True)
+    assert "\033[" in prompt_text("Select option: ")
+    colored_json = render_json({"status": "SUCCESS", "count": 3})
+    assert "\033[" in colored_json
+    plain_json = re.sub(r"\x1b\[[0-9;]*m", "", colored_json)
+    assert json.loads(plain_json) == {"status": "SUCCESS", "count": 3}
+
+    monkeypatch.setenv("NO_COLOR", "1")
+    assert paint("plain", "amber", bold=True) == "plain"
+    assert prompt_text("Select option: ") == "Select option: "
+    assert "\033[" not in render_json({"status": "SUCCESS"})
+
+
 def test_menu_category_navigation_and_invalid_choice(monkeypatch, capsys):
     from lupohack.cli import menu
 

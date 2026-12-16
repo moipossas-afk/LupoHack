@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0 — Social Authentication Lab (2026-12-16)
+
+- Added the **SOCIAL AUTHENTICATION LAB** menu category and `lupohack social-lab` CLI commands for bounded synthetic authentication, rate-limit, lockout, password-policy, event-log, and report demonstrations.
+- The simulator uses an ephemeral HTTP server bound exclusively to `127.0.0.1`, fixed synthetic accounts, and the Python standard library. It does not contact Instagram or other live services, accept targets or wordlists, bypass limits, or use proxies.
+- Added dedicated documentation and automated tests for loopback isolation, simulation labeling, event redaction, and CLI/menu integration.
+- Reviewed InstaInsane documentation and scripts statically as a technical reference only; none of its code or attack workflow was executed or copied.
+
 ## 1.1.0 — Console and defensive diagnostics (2026-10-23)
 
 - Added an original generated fox emblem and an adaptive ASCII wordmark/banner for the existing CLI.
